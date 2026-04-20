@@ -1,0 +1,35 @@
+{
+  "name": "@nft-minter/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Command-line NFT image minter for Ethereum.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "nft-mint": "./dist/index.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "start": "node dist/index.js",
+    "lint": "eslint \"src/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "^7.2.1",
+    "@nft-minter/shared": "workspace:*",
+    "commander": "^12.1.0",
+    "dotenv": "^16.4.7",
+    "ora": "^8.1.1",
+    "pinata": "^1.7.2",
+    "viem": "^2.27.2",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2"
+  }
+}

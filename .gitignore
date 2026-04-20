@@ -1,0 +1,36 @@
+# deps
+node_modules
+.pnpm-store
+
+# build outputs
+dist
+.next
+out
+.turbo
+*.tsbuildinfo
+
+# Foundry
+contracts/out
+contracts/cache
+contracts/broadcast
+contracts/lib
+
+# env
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# editors
+.vscode
+.idea
+.DS_Store
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# coverage
+coverage
+.nyc_output
