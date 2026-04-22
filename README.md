@@ -2,8 +2,6 @@
 
 Open-source **NFT image minter** for Ethereum — CLI + web UI. Deploy an ERC-721A contract, upload images/metadata to IPFS (Pinata), and mint single or batch NFTs.
 
-Linear: [ET-2441](https://linear.app/eternaexchange/issue/ET-2441).
-
 ## Stack
 
 | Layer     | Tool                                                  |
@@ -109,9 +107,9 @@ RESULT=$(nft-mint batch-mint --contract 0x… --manifest ./m.json --network sepo
 echo "$RESULT" | jq '.tokenIds[]'
 ```
 
-## SDK (for backends / admin panels)
+## SDK (programmatic use from Node / Next.js backends)
 
-The same logic is importable as an ES module for Node/Next.js backends:
+The same logic is importable as an ES module. Use this when you want to drive mints and transfers from a backend (pre-minting into a holding wallet, user-claim flows, airdrop jobs, etc.) instead of running the CLI.
 
 ```ts
 import {
@@ -125,15 +123,16 @@ import { createWalletClient, createPublicClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
 
-// Admin backend builds its own viem clients (treasury key from Secrets Manager,
-// KMS wrapper, etc.) and passes them in — the SDK never touches process.env.
-const treasury = privateKeyToAccount(process.env.TREASURY_KEY as `0x${string}`);
+// The caller builds its own viem clients — the SDK never touches process.env,
+// so the signing key can come from Secrets Manager, a KMS wrapper, or any other
+// signer you want to plug in.
+const signer = privateKeyToAccount(process.env.SIGNER_KEY as `0x${string}`);
 const transport = http(process.env.RPC_URL_SEPOLIA);
 const publicClient = createPublicClient({ chain: sepolia, transport });
-const walletClient = createWalletClient({ account: treasury, chain: sepolia, transport });
-const clients = { publicClient, walletClient, address: treasury.address, chainName: "sepolia" as const };
+const walletClient = createWalletClient({ account: signer, chain: sepolia, transport });
+const clients = { publicClient, walletClient, address: signer.address, chainName: "sepolia" as const };
 
-// Pre-mint a batch into treasury.
+// Pre-mint a batch to the signer.
 const mint: MintResult = await runBatchMint({
   contract: "0x2Fcde6D4cc5711326dC1b693E93C4e9fFF9d5206",
   quantity: 10n,
@@ -143,20 +142,20 @@ const mint: MintResult = await runBatchMint({
 // mint.tokenIds → [1n, 2n, …, 10n]  ← parsed from Transfer logs
 // mint.txHash, mint.blockNumber, mint.recipient
 
-// Later, when a user claims, transfer from treasury.
+// Later, transfer an already-minted token to a claimer.
 const xfer: TransferResult = await runTransferNft({
   contract: "0x2Fcde…",
-  from: treasury.address,
+  from: signer.address,
   to: userAddress,
   tokenId: 3n,
   clients,
 });
 ```
 
-**Dev-time wiring (before we publish to GitHub Packages):**
+**Local install (the package is not published to npm yet):**
 
 ```json
-// admin-repo/package.json
+// your-app/package.json
 {
   "dependencies": {
     "@nft-minter/cli": "file:../nft-minter-cli/packages/cli"
@@ -164,12 +163,12 @@ const xfer: TransferResult = await runTransferNft({
 }
 ```
 
-Then in admin: `pnpm install && pnpm build`. The package's `main` points at
+Then in your app: `pnpm install && pnpm build`. The package's `main` points at
 `dist/sdk.js` — CLI binary at `dist/index.js` is unaffected by imports.
 
-### Idempotency (critical when admin auto-pulls winner lists)
+### Idempotency
 
-The SDK does **not** enforce idempotency — that's the backend's job. Recommended pattern:
+The SDK does **not** enforce idempotency — that's the caller's job, and it matters whenever the mint/transfer request comes from an automated source (e.g., a winner list, a claim queue) that could fire twice. Recommended pattern:
 
 ```
 Before sdk.runBatchMint:
@@ -181,7 +180,7 @@ After sdk.runBatchMint succeeds:
   3. UPDATE mint_jobs SET status='minted', tx_hash, token_ids WHERE batch_id = …;
   4. INSERT INTO nft_inventory (batch_id, token_id, token_uri, status='available') …;
 
-If the backend crashes between steps 2 and 3:
+If the caller crashes between steps 2 and 3:
   5. Reconciliation job polls `status='minting'` rows older than N minutes.
   6. For each, re-fetch receipt using the broadcasted tx hash (capture it inside
      sdk.runBatchMint before awaiting the receipt by wrapping the call — or
