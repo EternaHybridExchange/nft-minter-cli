@@ -1,4 +1,6 @@
 import { Command } from "commander";
+import { initCommand } from "./commands/init.js";
+import { dropCommand } from "./commands/drop.js";
 import { deployCommand } from "./commands/deploy.js";
 import { uploadCommand } from "./commands/upload.js";
 import { mintCommand } from "./commands/mint.js";
@@ -9,13 +11,19 @@ const program = new Command();
 
 program
   .name("nft-mint")
-  .description("Open-source NFT image minter CLI for Ethereum (ERC-721A).")
+  .description(
+    "Open-source NFT image minter for Ethereum (ERC-721A).\n\n" +
+      "Fastest path:  nft-mint init my-drop  →  add images  →  nft-mint drop --manifest my-drop/manifest.json --network sepolia --mint",
+  )
   .version("0.1.0");
 
-program.addCommand(deployCommand);
+// Order matters for --help readability: high-level flows first, low-level primitives after.
+program.addCommand(initCommand);
+program.addCommand(dropCommand);
 program.addCommand(uploadCommand);
-program.addCommand(mintCommand);
+program.addCommand(deployCommand);
 program.addCommand(batchMintCommand);
+program.addCommand(mintCommand);
 program.addCommand(verifyCommand);
 
 program.parseAsync(process.argv).catch((err: unknown) => {
