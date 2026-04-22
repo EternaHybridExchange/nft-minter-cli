@@ -33,6 +33,9 @@ jobs:
             chiru-labs/ERC721A \
             OpenZeppelin/openzeppelin-contracts || true
 
+      - name: forge fmt --check
+        run: forge fmt --check
+
       - name: forge build
         run: forge build --sizes
 

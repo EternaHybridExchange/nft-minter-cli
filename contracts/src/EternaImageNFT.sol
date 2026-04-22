@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {ERC721A} from "erc721a/ERC721A.sol";
-import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import { ERC721A } from "erc721a/ERC721A.sol";
+import { Ownable } from "@openzeppelin/contracts/access/Ownable.sol";
 
 /// @title EternaImageNFT
 /// @notice ERC-721A collection supporting single + batch minting with fixed supply and optional mint price.
@@ -58,7 +58,7 @@ contract EternaImageNFT is ERC721A, Ownable {
     }
 
     function withdraw() external onlyOwner {
-        (bool ok,) = payable(owner()).call{value: address(this).balance}("");
+        (bool ok,) = payable(owner()).call{ value: address(this).balance }("");
         if (!ok) revert WithdrawFailed();
     }
 

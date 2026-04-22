@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {Test} from "forge-std/Test.sol";
-import {EternaImageNFT} from "../src/EternaImageNFT.sol";
+import { Test } from "forge-std/Test.sol";
+import { EternaImageNFT } from "../src/EternaImageNFT.sol";
 
 contract EternaImageNFTTest is Test {
     EternaImageNFT internal nft;
@@ -31,7 +31,7 @@ contract EternaImageNFTTest is Test {
 
     function test_SingleMint_Succeeds() public {
         vm.prank(alice);
-        nft.mint{value: MINT_PRICE}(alice, 1);
+        nft.mint{ value: MINT_PRICE }(alice, 1);
         assertEq(nft.balanceOf(alice), 1);
         assertEq(nft.ownerOf(1), alice);
         assertEq(nft.tokenURI(1), string.concat(BASE_URI, "1"));
@@ -40,7 +40,7 @@ contract EternaImageNFTTest is Test {
     function test_BatchMint_Succeeds() public {
         uint256 qty = 10;
         vm.prank(alice);
-        nft.mint{value: MINT_PRICE * qty}(alice, qty);
+        nft.mint{ value: MINT_PRICE * qty }(alice, qty);
         assertEq(nft.balanceOf(alice), qty);
         assertEq(nft.totalMinted(), qty);
         for (uint256 i = 1; i <= qty; i++) {
@@ -53,13 +53,13 @@ contract EternaImageNFTTest is Test {
 
         vm.prank(alice);
         uint256 gasBatch = gasleft();
-        nft.mint{value: MINT_PRICE * qty}(alice, qty);
+        nft.mint{ value: MINT_PRICE * qty }(alice, qty);
         gasBatch = gasBatch - gasleft();
 
         vm.startPrank(bob);
         uint256 gasLoop = gasleft();
         for (uint256 i = 0; i < qty; i++) {
-            nft.mint{value: MINT_PRICE}(bob, 1);
+            nft.mint{ value: MINT_PRICE }(bob, 1);
         }
         gasLoop = gasLoop - gasleft();
         vm.stopPrank();
@@ -70,19 +70,19 @@ contract EternaImageNFTTest is Test {
     function test_Mint_Reverts_IfInsufficientPayment() public {
         vm.prank(alice);
         vm.expectRevert(EternaImageNFT.InsufficientPayment.selector);
-        nft.mint{value: MINT_PRICE - 1}(alice, 1);
+        nft.mint{ value: MINT_PRICE - 1 }(alice, 1);
     }
 
     function test_Mint_Reverts_IfZeroQuantity() public {
         vm.prank(alice);
         vm.expectRevert(EternaImageNFT.ZeroQuantity.selector);
-        nft.mint{value: 0}(alice, 0);
+        nft.mint{ value: 0 }(alice, 0);
     }
 
     function test_Mint_Reverts_IfExceedsSupply() public {
         vm.prank(alice);
         vm.expectRevert(EternaImageNFT.SoldOut.selector);
-        nft.mint{value: MINT_PRICE * (MAX_SUPPLY + 1)}(alice, MAX_SUPPLY + 1);
+        nft.mint{ value: MINT_PRICE * (MAX_SUPPLY + 1) }(alice, MAX_SUPPLY + 1);
     }
 
     function test_OwnerMint_Succeeds_Free() public {
@@ -102,7 +102,7 @@ contract EternaImageNFTTest is Test {
         nft.setBaseURI("ipfs://NewCid/");
 
         vm.prank(alice);
-        nft.mint{value: MINT_PRICE}(alice, 1);
+        nft.mint{ value: MINT_PRICE }(alice, 1);
         assertEq(nft.tokenURI(1), "ipfs://NewCid/1");
 
         vm.prank(alice);
@@ -118,7 +118,7 @@ contract EternaImageNFTTest is Test {
 
     function test_Withdraw_SendsBalanceToOwner() public {
         vm.prank(alice);
-        nft.mint{value: MINT_PRICE * 3}(alice, 3);
+        nft.mint{ value: MINT_PRICE * 3 }(alice, 3);
 
         uint256 before = owner.balance;
         vm.prank(owner);

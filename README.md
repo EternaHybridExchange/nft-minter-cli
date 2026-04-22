@@ -225,10 +225,15 @@ nft-minter-cli/
 ## Development
 
 ```bash
-pnpm lint        # lint everything
-pnpm test        # run all tests
-pnpm build       # build everything (contracts + packages)
-pnpm format      # format with prettier
+pnpm lint            # lint JS/TS packages (eslint)
+pnpm test            # test JS/TS packages
+pnpm build           # build JS/TS packages
+pnpm format          # format with prettier
+
+# Contracts live in their own Foundry toolchain:
+pnpm contracts:lint  # forge fmt --check
+pnpm contracts:build # forge build
+pnpm contracts:test  # forge test -vvv
 ```
 
 ## Deploying to Mainnet
