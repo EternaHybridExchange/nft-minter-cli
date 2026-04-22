@@ -3,7 +3,7 @@
   "description": "Example manifest for batch minting.",
   "tokens": [
     {
-      "file": "images/1.png",
+      "file": "test-nft-1.jpeg",
       "name": "Genesis #1",
       "description": "The first token.",
       "attributes": [
@@ -12,12 +12,21 @@
       ]
     },
     {
-      "file": "images/2.png",
+      "file": "test-nft-2.jpeg",
       "name": "Genesis #2",
       "description": "The second token.",
       "attributes": [
         { "trait_type": "edition", "value": "genesis" },
         { "trait_type": "rarity", "value": "rare" }
+      ]
+    },
+    {
+      "file": "test-nft-3.jpeg",
+      "name": "Genesis #3",
+      "description": "The third token.",
+      "attributes": [
+        { "trait_type": "edition", "value": "genesis" },
+        { "trait_type": "rarity", "value": "legendary" }
       ]
     }
   ]

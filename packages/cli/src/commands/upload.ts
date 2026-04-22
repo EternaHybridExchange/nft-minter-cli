@@ -15,7 +15,7 @@ export const uploadCommand = new Command("upload")
   .requiredOption("--manifest <file>", "Manifest JSON file describing tokens")
   .action(async (dir: string, opts: UploadOptions) => {
     const { manifest, baseDir } = await loadManifest(opts.manifest);
-    const imagesRoot = resolve(baseDir, dir);
+    const imagesRoot = resolve(dir);
 
     console.log(`Collection: ${manifest.name}`);
     console.log(`Tokens to upload: ${manifest.tokens.length}`);
@@ -24,7 +24,7 @@ export const uploadCommand = new Command("upload")
     // 1. Pin each image.
     const imageCids: string[] = [];
     for (const [i, token] of manifest.tokens.entries()) {
-      const path = resolve(baseDir, token.file);
+      const path = resolve(imagesRoot, token.file);
       const spinner = ora(`Uploading image ${i + 1}/${manifest.tokens.length}: ${token.file}`).start();
       const cid = await pinFile(path);
       imageCids.push(cid);

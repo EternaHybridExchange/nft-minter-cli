@@ -1,12 +1,13 @@
 import { createPublicClient, createWalletClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import type { Hex, PublicClient, WalletClient } from "viem";
+import type { Chain, Hex, HttpTransport, PublicClient, WalletClient } from "viem";
+import type { PrivateKeyAccount } from "viem/accounts";
 import { resolveChain, type SupportedChainName } from "@nft-minter/shared";
 import { requireEnv, rpcUrlFor } from "../config.js";
 
 export interface Clients {
-  publicClient: PublicClient;
-  walletClient: WalletClient;
+  publicClient: PublicClient<HttpTransport, Chain>;
+  walletClient: WalletClient<HttpTransport, Chain, PrivateKeyAccount>;
   address: Hex;
   chainName: SupportedChainName;
 }
