@@ -2,7 +2,7 @@ import { execSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import ora from "ora";
-import { parseEther, type Hex } from "viem";
+import { parseEther, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import {
   Erc721MetadataSchema,
@@ -19,6 +19,9 @@ import {
   type DeployState,
   type UploadState,
 } from "./state.js";
+import { createClients, type Clients } from "./wallet.js";
+import { getNftContract } from "./contract.js";
+import { parseMintedTokenIds, parseTransferredTokenIds } from "./events.js";
 
 // ─── upload ──────────────────────────────────────────────────────────────────
 
@@ -236,4 +239,121 @@ function mimeFromExt(ext: string): string {
 export async function loadUploadStateFor(manifestPath: string): Promise<UploadState | undefined> {
   const state = await readProjectState(stateFilePathForManifest(resolve(manifestPath)));
   return state?.upload;
+}
+
+// ─── mint + transfer ─────────────────────────────────────────────────────────
+
+export interface MintResult {
+  txHash: Hex;
+  blockNumber: bigint;
+  contract: Address;
+  recipient: Address;
+  tokenIds: bigint[];
+  quantity: bigint;
+}
+
+export interface TransferResult {
+  txHash: Hex;
+  blockNumber: bigint;
+  contract: Address;
+  from: Address;
+  to: Address;
+  tokenId: bigint;
+}
+
+export interface RunBatchMintArgs {
+  contract: Address;
+  /// Number of tokens to mint in a single `ownerMint` (ERC-721A O(1)) or `mint` tx.
+  quantity: bigint | number;
+  /// Recipient. Defaults to the signer's address.
+  to?: Address;
+  /// `true` → uses `ownerMint` (free, owner-only). `false` → uses payable `mint`.
+  ownerMint?: boolean;
+  /// Override msg.value (wei). Only used when ownerMint=false; defaults to mintPrice * quantity.
+  valueWei?: bigint;
+  /// Pass your own viem Clients to skip env-based PRIVATE_KEY / RPC. Required for SDK consumers.
+  clients?: Clients;
+  /// Required when `clients` is not passed (CLI mode).
+  network?: SupportedChainName;
+}
+
+/// SDK entry point for minting. Returns typed `MintResult` including parsed tokenIds.
+export async function runBatchMint(args: RunBatchMintArgs): Promise<MintResult> {
+  const clients = args.clients ?? createClients(requireNetwork(args.network, "runBatchMint"));
+  const contract = getNftContract(args.contract, clients);
+  const quantity = BigInt(args.quantity);
+  if (quantity <= 0n) throw new Error("runBatchMint: quantity must be > 0");
+  const recipient = (args.to ?? clients.address) as Address;
+
+  let hash: Hex;
+  if (args.ownerMint) {
+    hash = await contract.write.ownerMint([recipient, quantity]);
+  } else {
+    const value =
+      args.valueWei !== undefined
+        ? args.valueWei
+        : (await contract.read.mintPrice()) * quantity;
+    hash = await contract.write.mint([recipient, quantity], { value });
+  }
+
+  const receipt = await clients.publicClient.waitForTransactionReceipt({ hash });
+  const tokenIds = parseMintedTokenIds(receipt, args.contract);
+
+  return {
+    txHash: hash,
+    blockNumber: receipt.blockNumber,
+    contract: args.contract,
+    recipient,
+    tokenIds,
+    quantity,
+  };
+}
+
+export interface RunTransferNftArgs {
+  contract: Address;
+  /// Current owner (signer must either be `from` or have approval).
+  from: Address;
+  to: Address;
+  tokenId: bigint | number;
+  clients?: Clients;
+  network?: SupportedChainName;
+}
+
+/// Transfers a single NFT from `from` to `to`. Signer (clients.walletClient) must
+/// be authorized (either `from` or approved for this tokenId).
+export async function runTransferNft(args: RunTransferNftArgs): Promise<TransferResult> {
+  const clients = args.clients ?? createClients(requireNetwork(args.network, "runTransferNft"));
+  const contract = getNftContract(args.contract, clients);
+  const tokenId = BigInt(args.tokenId);
+
+  const hash = await contract.write.transferFrom([args.from, args.to, tokenId]);
+  const receipt = await clients.publicClient.waitForTransactionReceipt({ hash });
+  const transferredIds = parseTransferredTokenIds(receipt, args.contract);
+
+  // Sanity-check that the transferred tokenId matches what we asked for — protects
+  // against copy-paste bugs in callers and mirrors the on-chain truth.
+  if (!transferredIds.includes(tokenId)) {
+    throw new Error(
+      `runTransferNft: expected Transfer event for tokenId ${tokenId} in tx ${hash}, ` +
+        `saw ${transferredIds.join(",") || "none"}. Transaction may have silently done something else.`,
+    );
+  }
+
+  return {
+    txHash: hash,
+    blockNumber: receipt.blockNumber,
+    contract: args.contract,
+    from: args.from,
+    to: args.to,
+    tokenId,
+  };
+}
+
+function requireNetwork(network: SupportedChainName | undefined, fnName: string): SupportedChainName {
+  if (!network) {
+    throw new Error(
+      `${fnName}: either \`clients\` (SDK) or \`network\` (CLI env-based) must be provided.`,
+    );
+  }
+  return network;
 }
