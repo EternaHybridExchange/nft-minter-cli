@@ -7,5 +7,17 @@
     "baseUri": "ipfs://bafybeifhmoj6rwwspca6jksfjglkpu3kjhy65nuvujetlerf4dbufu4wnm/",
     "tokenCount": 3,
     "uploadedAt": "2026-04-22T11:50:05.581Z"
+  },
+  "deploy": {
+    "address": "0x2fcde6d4cc5711326dc1b693e93c4e9fff9d5206",
+    "network": "sepolia",
+    "chainId": 11155111,
+    "name": "Eterna Test Collection",
+    "symbol": "ETC",
+    "baseUri": "ipfs://bafybeifhmoj6rwwspca6jksfjglkpu3kjhy65nuvujetlerf4dbufu4wnm/",
+    "maxSupply": "3",
+    "mintPriceWei": "0",
+    "owner": "0xe2FFa065C552FB4aAB2F5988Cfb8B743E050486D",
+    "deployedAt": "2026-04-22T12:13:57.086Z"
   }
 }

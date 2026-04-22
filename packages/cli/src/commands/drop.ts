@@ -5,7 +5,7 @@ import type { Address, Hex } from "viem";
 import {
   SUPPORTED_CHAINS,
   etherscanBaseUrl,
-  openseaUrl,
+  nftViewerUrl,
   type SupportedChainName,
 } from "@nft-minter/shared";
 import { confirm } from "@inquirer/prompts";
@@ -146,7 +146,8 @@ export const dropCommand = new Command("drop")
     if (metadataCid) console.log(`  Metadata CID ${metadataCid}  ${gatewayUrl(metadataCid)}/`);
     if (mintTxHash) {
       console.log(`  Mint tx      ${mintTxHash}`);
-      console.log(`  Token #1     ${openseaUrl(opts.network, deploy.address, 1)}`);
+      const viewer = nftViewerUrl(opts.network, deploy.address, 1);
+      console.log(`  Token #1     ${viewer.url}  (${viewer.name})`);
     }
     console.log("");
     if (!opts.mint) {

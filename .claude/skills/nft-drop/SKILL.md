@@ -90,12 +90,12 @@ After `drop` succeeds, pull these out of its output and show the user:
 
 - Contract address
 - Etherscan link (auto-printed)
-- OpenSea link (auto-printed when `--mint`)
+- NFT viewer link — OpenSea for mainnet, Etherscan's `/nft/` page for testnets (OpenSea discontinued testnet support in 2025)
 - Images folder CID + Metadata folder CID
 
 Suggest the next step based on their goal:
 
-- "View on OpenSea" — use the printed OpenSea URL; Sepolia metadata can take a few minutes to index
+- "View the NFT" — on mainnet, OpenSea; on Sepolia / other testnets, the printed Etherscan NFT URL. Metadata indexing can lag a few minutes on either.
 - "Mint more to another wallet" — `nft-mint mint --contract <addr> --to <addr> --quantity <n> --network <net>`
 - "Set a mint price later" — call `setMintPrice(priceWei)` via `cast` or a follow-up script
 - "Make it public mintable" — already is, `mint()` is payable and open to anyone; owner keeps `ownerMint` (free)
@@ -125,7 +125,8 @@ Suggest the next step based on their goal:
 - **Deploy fails with "insufficient funds"** — wallet from `PRIVATE_KEY` needs Sepolia ETH. Use https://sepoliafaucet.com or Alchemy's faucet.
 - **Deploy succeeds but verification fails** — non-fatal; re-run `nft-mint verify` separately, or pass `--no-verify` and skip Etherscan.
 - **`tokenURI(1)` returns empty** — `baseURI` wasn't set at deploy time. Check `.nft-mint.json`; if `baseUri` is empty, run `upload` first or call `setBaseURI(string)` via `cast send <addr> "setBaseURI(string)" "ipfs://<cid>/"`.
-- **OpenSea shows metadata but no image** — IPFS gateway lag. Check `ipfs://<imagesCid>/1.png` via https://gateway.pinata.cloud/ipfs/ — if it loads, OpenSea will catch up within ~10 min.
+- **NFT viewer shows metadata but no image** — IPFS gateway lag. Check `ipfs://<imagesCid>/1.png` via https://gateway.pinata.cloud/ipfs/ — if it loads, the viewer will catch up within ~10 min.
+- **Testnet OpenSea links don't work.** OpenSea discontinued testnet support in 2025. Use the Etherscan `/nft/<contract>/<tokenId>` page on Sepolia — it has a built-in NFT viewer.
 
 ## What NOT to do
 
