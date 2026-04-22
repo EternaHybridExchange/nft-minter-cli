@@ -36,9 +36,14 @@ export interface FolderEntry {
 
 /// Pin multiple entries as a single IPFS folder, returning one folder CID.
 ///
-/// Pinata's v1 SDK only exposes `upload.file()` (single file CID), so we fall back
-/// to the pinFileToIPFS REST endpoint. Folder semantics are triggered by sending
-/// multiple files with a shared leading directory in each filename.
+/// Uses Pinata's V3 Files API (`uploads.pinata.cloud/v3/files`). Multiple `file`
+/// form entries with distinct filenames are treated as a single directory upload
+/// and the response's `cid` is the folder CID.
+///
+/// Why V3 and not v1's `/pinning/pinFileToIPFS`: V3 is the API the current SDK
+/// targets, so a standard "Files: Write" JWT scope is sufficient. The v1
+/// endpoint requires a separate legacy `pinFileToIPFS` scope that many newer
+/// keys don't have.
 export async function pinFolder(
   entries: FolderEntry[],
   pinName: string,
@@ -47,22 +52,20 @@ export async function pinFolder(
   const jwt = requireEnv("PINATA_JWT");
 
   const form = new FormData();
-  const folder = sanitizeFolderName(pinName);
   for (const entry of entries) {
     const normalized = entry.path.replace(/^\/+/, "");
-    const rel = `${folder}/${normalized}`;
     const blob =
       typeof entry.content === "string"
         ? new Blob([entry.content], { type: entry.contentType ?? "application/json" })
         : new Blob([entry.content as BlobPart], {
             type: entry.contentType ?? "application/octet-stream",
           });
-    form.append("file", blob, rel);
+    form.append("file", blob, normalized);
   }
-  form.append("pinataMetadata", JSON.stringify({ name: pinName }));
-  form.append("pinataOptions", JSON.stringify({ cidVersion: 1, wrapWithDirectory: false }));
+  form.append("network", "public");
+  form.append("name", pinName);
 
-  const res = await fetch("https://api.pinata.cloud/pinning/pinFileToIPFS", {
+  const res = await fetch("https://uploads.pinata.cloud/v3/files", {
     method: "POST",
     headers: { Authorization: `Bearer ${jwt}` },
     body: form,
@@ -73,13 +76,10 @@ export async function pinFolder(
     throw new Error(`Pinata folder upload failed (${res.status}): ${body}`);
   }
 
-  const json = (await res.json()) as { IpfsHash?: string };
-  if (!json.IpfsHash) throw new Error("Pinata folder upload: missing IpfsHash in response");
-  return json.IpfsHash;
-}
-
-function sanitizeFolderName(name: string): string {
-  return name.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "folder";
+  const json = (await res.json()) as { data?: { cid?: string } };
+  const cid = json.data?.cid;
+  if (!cid) throw new Error(`Pinata folder upload: missing cid in response: ${JSON.stringify(json)}`);
+  return cid;
 }
 
 export function ipfsUri(cid: string, path?: string): string {

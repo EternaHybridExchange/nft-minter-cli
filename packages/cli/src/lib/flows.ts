@@ -125,6 +125,7 @@ export async function runDeploy(args: RunDeployArgs): Promise<DeployState> {
     ...(args.owner ? { NFT_OWNER: args.owner } : {}),
   };
 
+  const chainId = SUPPORTED_CHAINS[args.network].id;
   const forgeArgs = [
     "script",
     "script/Deploy.s.sol",
@@ -136,14 +137,40 @@ export async function runDeploy(args: RunDeployArgs): Promise<DeployState> {
   ];
   if (args.verify) forgeArgs.push("--verify");
 
-  execSync(`forge ${forgeArgs.map((a) => JSON.stringify(a)).join(" ")}`, {
-    cwd: "contracts",
-    env,
-    stdio: "inherit",
-  });
+  // Run forge, but never let its error message bubble up with the command line
+  // (which contains the private key). On failure we inspect the broadcast output
+  // to decide whether the deploy itself succeeded and only verification failed.
+  let forgeFailed = false;
+  try {
+    execSync(`forge ${forgeArgs.map((a) => JSON.stringify(a)).join(" ")}`, {
+      cwd: "contracts",
+      env,
+      stdio: "inherit",
+    });
+  } catch {
+    forgeFailed = true;
+  }
 
-  const chainId = SUPPORTED_CHAINS[args.network].id;
-  const address = await readDeployedAddress(chainId);
+  const address = await readDeployedAddress(chainId).catch(() => null);
+  if (!address) {
+    // Broadcast JSON missing or no CREATE tx — deploy genuinely failed.
+    throw new Error(
+      `Deploy to ${args.network} failed. See forge output above. ` +
+        `(The full forge command is not printed because it would expose the private key.)`,
+    );
+  }
+  if (forgeFailed && args.verify) {
+    console.warn(
+      `[warn] Contract deployed at ${address}, but Etherscan verification failed. ` +
+        `You can re-run it later with \`nft-mint verify\`, or try:\n` +
+        `       forge verify-contract ${address} src/EternaImageNFT.sol:EternaImageNFT \\\n` +
+        `         --chain ${args.network} --verifier etherscan \\\n` +
+        `         --verifier-url "https://api.etherscan.io/v2/api?chainid=${chainId}" \\\n` +
+        `         --etherscan-api-key $ETHERSCAN_API_KEY`,
+    );
+  } else if (forgeFailed) {
+    throw new Error(`forge exited non-zero but a contract was deployed at ${address}. Please investigate the output above.`);
+  }
 
   const deploy: DeployState = {
     address,

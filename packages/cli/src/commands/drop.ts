@@ -33,7 +33,7 @@ interface DropOptions {
   verify: boolean;
   skipUpload: boolean;
   mint: boolean;
-  noPrompt: boolean;
+  prompt: boolean;
   to?: string;
 }
 
@@ -71,7 +71,7 @@ export const dropCommand = new Command("drop")
     console.log(`  Steps:      ${opts.skipUpload ? "(skip upload) " : "upload → "}deploy${opts.mint ? " → batch-mint" : ""}`);
     console.log("");
 
-    if (!opts.noPrompt) {
+    if (opts.prompt) {
       const proceed = await confirm({ message: "Continue?", default: true });
       if (!proceed) {
         console.log("Aborted.");

@@ -109,6 +109,14 @@ Suggest the next step based on their goal:
 - **Deploying on mainnet.** Warn the user explicitly. Prefer `cast wallet import` + `forge script --account` over a raw `PRIVATE_KEY` in `.env`. Run on Sepolia first.
 - **Pinata quota.** Free tier is ~1 GB. If the user is dropping thousands of tokens, mention quota upfront.
 - **`forge` not in `PATH`.** `drop` / `deploy` shell out to `forge script`. If it's missing, the command fails mid-flow *after* upload — ideally catch it in preflight (step 1).
+- **Old Foundry + Etherscan V1 deprecated.** As of April 2026, Etherscan V1 API is deprecated; Foundry < ~0.3 (pre-late-2024 builds) still targets V1 and verification fails with "You are using a deprecated V1 endpoint". The CLI now treats verify-failure as a warning (the contract is still deployed + usable) — don't panic. Two fixes: (a) update Foundry (`foundryup`), or (b) re-run verification manually with the V2 URL:
+  ```
+  forge verify-contract <address> src/EternaImageNFT.sol:EternaImageNFT \
+    --chain sepolia --verifier etherscan \
+    --verifier-url "https://api.etherscan.io/v2/api?chainid=11155111" \
+    --etherscan-api-key $ETHERSCAN_API_KEY
+  ```
+- **Never echo the full `forge` command.** It contains `--private-key <secret>`. The CLI masks this on failure; if you wrap it yourself, don't log the raw command line.
 
 ## If something breaks
 
