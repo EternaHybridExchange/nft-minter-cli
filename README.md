@@ -97,6 +97,107 @@ It caches `imagesFolderCid`, `metadataFolderCid`, `baseUri`, and the deployed
 contract address so later commands (`deploy`, `drop`, `batch-mint`) can pick them
 up automatically. Safe to commit or delete.
 
+### Machine-readable output
+
+`mint` and `batch-mint` support `--json`, which silences human-friendly output
+and emits a single JSON line to stdout containing `txHash`, `blockNumber`,
+`tokenIds`, `contract`, `recipient`, `network`. Useful when driving the CLI
+from a shell script:
+
+```bash
+RESULT=$(nft-mint batch-mint --contract 0x… --manifest ./m.json --network sepolia --owner --json)
+echo "$RESULT" | jq '.tokenIds[]'
+```
+
+## SDK (for backends / admin panels)
+
+The same logic is importable as an ES module for Node/Next.js backends:
+
+```ts
+import {
+  runBatchMint,
+  runTransferNft,
+  createClients,
+  type MintResult,
+  type TransferResult,
+} from "@nft-minter/cli";
+import { createWalletClient, createPublicClient, http } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { sepolia } from "viem/chains";
+
+// Admin backend builds its own viem clients (treasury key from Secrets Manager,
+// KMS wrapper, etc.) and passes them in — the SDK never touches process.env.
+const treasury = privateKeyToAccount(process.env.TREASURY_KEY as `0x${string}`);
+const transport = http(process.env.RPC_URL_SEPOLIA);
+const publicClient = createPublicClient({ chain: sepolia, transport });
+const walletClient = createWalletClient({ account: treasury, chain: sepolia, transport });
+const clients = { publicClient, walletClient, address: treasury.address, chainName: "sepolia" as const };
+
+// Pre-mint a batch into treasury.
+const mint: MintResult = await runBatchMint({
+  contract: "0x2Fcde6D4cc5711326dC1b693E93C4e9fFF9d5206",
+  quantity: 10n,
+  ownerMint: true,
+  clients,
+});
+// mint.tokenIds → [1n, 2n, …, 10n]  ← parsed from Transfer logs
+// mint.txHash, mint.blockNumber, mint.recipient
+
+// Later, when a user claims, transfer from treasury.
+const xfer: TransferResult = await runTransferNft({
+  contract: "0x2Fcde…",
+  from: treasury.address,
+  to: userAddress,
+  tokenId: 3n,
+  clients,
+});
+```
+
+**Dev-time wiring (before we publish to GitHub Packages):**
+
+```json
+// admin-repo/package.json
+{
+  "dependencies": {
+    "@nft-minter/cli": "file:../nft-minter-cli/packages/cli"
+  }
+}
+```
+
+Then in admin: `pnpm install && pnpm build`. The package's `main` points at
+`dist/sdk.js` — CLI binary at `dist/index.js` is unaffected by imports.
+
+### Idempotency (critical when admin auto-pulls winner lists)
+
+The SDK does **not** enforce idempotency — that's the backend's job. Recommended pattern:
+
+```
+Before sdk.runBatchMint:
+  1. INSERT INTO mint_jobs (batch_id, status='minting', requested_quantity, requested_at)
+     ON CONFLICT (batch_id) DO NOTHING RETURNING id;
+  2. If no row returned → another job is already running, abort.
+
+After sdk.runBatchMint succeeds:
+  3. UPDATE mint_jobs SET status='minted', tx_hash, token_ids WHERE batch_id = …;
+  4. INSERT INTO nft_inventory (batch_id, token_id, token_uri, status='available') …;
+
+If the backend crashes between steps 2 and 3:
+  5. Reconciliation job polls `status='minting'` rows older than N minutes.
+  6. For each, re-fetch receipt using the broadcasted tx hash (capture it inside
+     sdk.runBatchMint before awaiting the receipt by wrapping the call — or
+     instrument a DB write inside a viem walletClient middleware).
+  7. Alternatively, compare `contract.totalSupply()` before/after the window
+     to detect the mint happened without a known tx hash.
+```
+
+Same pattern for `runTransferNft` on claim flow — persist `status='claiming'`
+*before* the SDK call, write `claim_tx_hash` on success. A claim attempt must
+never re-execute if a prior attempt hasn't been reconciled.
+
+The SDK returns typed `MintResult` / `TransferResult` objects (including
+`tokenIds` parsed from Transfer logs) so persistence is a straightforward
+database write — no log scraping on your side.
+
 ## Let an AI agent do it for you
 
 If you use [Claude Code](https://claude.com/claude-code), this repo ships with a
