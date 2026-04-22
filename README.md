@@ -34,6 +34,29 @@ pnpm --filter @nft-minter/cli build
 pnpm --filter @nft-minter/web dev
 ```
 
+## Drive it with an AI agent
+
+The fastest path to shipping a drop: hand this repo to a coding agent and say:
+
+> "Deploy my NFT collection to Sepolia"
+
+A project-level skill at [`.claude/skills/nft-drop/SKILL.md`](.claude/skills/nft-drop/SKILL.md)
+walks the agent through preflight checks (env vars, Foundry toolchain, build),
+scaffolding, image placement, and the full `drop` command — including the
+real-world gotchas that usually eat an afternoon: Pinata free-tier quotas,
+missing Sepolia ETH, and OpenSea's metadata-indexing lag.
+
+**Works with any AI coding agent**, not just Claude Code — the skill file is
+plain markdown, not a Claude-only format:
+
+- **[Claude Code](https://claude.com/claude-code)** autoloads it from
+  `.claude/skills/nft-drop/` when your prompt matches the skill's triggers.
+  Open the repo and ask.
+- **Cursor, Cline, Windsurf, Continue, Aider, Codex CLI, etc.** — point the
+  agent at `.claude/skills/nft-drop/SKILL.md` (via `@file`, a project rules
+  entry, or your system prompt) and ask it to do the drop. The runbook reads
+  the same to any agent that can execute shell commands.
+
 ## CLI Usage
 
 ### The 3-step path (recommended)
@@ -196,20 +219,6 @@ never re-execute if a prior attempt hasn't been reconciled.
 The SDK returns typed `MintResult` / `TransferResult` objects (including
 `tokenIds` parsed from Transfer logs) so persistence is a straightforward
 database write — no log scraping on your side.
-
-## Let an AI agent do it for you
-
-If you use [Claude Code](https://claude.com/claude-code), this repo ships with a
-project-level skill at [`.claude/skills/nft-drop/SKILL.md`](.claude/skills/nft-drop/SKILL.md).
-Open the repo in Claude Code and just say:
-
-> "Deploy my NFT collection to Sepolia"
-
-The skill walks the agent through preflight checks (env vars, Foundry, build),
-scaffolding, image placement, and the full `drop` command — including gotchas
-like Pinata quotas, missing Sepolia ETH, and metadata indexing lag on OpenSea.
-The same skill works as-is for any other MCP-compatible coding agent that reads
-project-scoped skill files.
 
 ## Architecture
 
